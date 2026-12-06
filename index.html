@@ -277,13 +277,14 @@ input:focus-visible,textarea:focus-visible{outline:2px solid var(--violet);outli
         <div class="setting-row" data-act="set-reminder">⏰ 每日记账提醒</div>
         <div class="setting-row" data-act="set-voice-engine">🎙 语音输入方式 <span id="voice-engine-label" style="float:right;color:var(--sub);font-size:13px"></span></div>
         <div class="setting-row" data-act="set-voice-lang">🗣 语音识别语言 <span id="voice-lang-label" style="float:right;color:var(--sub);font-size:13px"></span></div>
+        <div class="setting-row" data-act="privacy">📄 隐私政策与用户协议</div>
         <div class="setting-row" data-act="export-csv">📤 导出账单 CSV</div>
         <div class="setting-row" data-act="backup">🗄 备份全部数据</div>
         <div class="setting-row" data-act="restore">📥 从备份恢复</div>
         <div class="setting-row" data-act="clear" style="color:var(--expense)">🧹 清空所有数据</div>
       </div>
       <div class="card">
-        <b class="medium">纸间记账 v2.8</b>
+        <b class="medium">纸间记账 v2.8.2</b>
         <div class="small muted mt6" style="line-height:1.6">纯本地运行，数据仅保存在当前浏览器。记账与备忘双向关联，支持预算预警、图表分析、CSV 导出与本地备份。</div>
         <div class="btn ghost mt10" data-act="demo" style="width:100%">填充示例数据（便于验证图表）</div>
       </div>
@@ -317,7 +318,7 @@ function fmtTime(ts){const d=new Date(ts);return pad(d.getHours())+':'+pad(d.get
 function ym(ts){const d=new Date(ts);return d.getFullYear()+'-'+pad(d.getMonth()+1)}
 function friendly(ds){if(ds===fmtDate(Date.now()))return '今天';const p=ds.split('-');return (+p[1])+'月'+(+p[2])+'日'}
 function money(c){return (c/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}
-function parseCents(s){const v=parseFloat(String(s).trim());return isFinite(v)&&v>=0&&v<1e9?Math.round(v*100):-1}
+function parseCents(s){const t=String(s==null?'':s).trim();if(!/^\d+(\.\d{1,2})?$/.test(t))return -1;const v=Number(t);return v>=0&&v<1e9?Math.round(v*100):-1}
 function hex(c){return '#'+(0xFFFFFF&c).toString(16).padStart(6,'0').toUpperCase()}
 function uid(){return Date.now()+Math.floor(Math.random()*1000)}
 function seed(){
@@ -365,7 +366,7 @@ function show(page,push=true){
   document.querySelector('.page.active .pbody').scrollTop=0;
   render(page);
 }
-function back(){const p=stack.pop();show(p||'home',false)}
+function back(){if(privacyPending){if(privacyReview){privacyPending=false;privacyReview=false;closeMask()}else{try{if(window.AndroidBridge&&AndroidBridge.quitApp)AndroidBridge.quitApp()}catch(e){}}return}const p=stack.pop();show(p||'home',false)}
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),1800)}
 function closeMask(){$('mask').classList.remove('show');$('mask').innerHTML=''}
 function dlgText(s){return esc(s).replace(/\n/g,'<br>')}
@@ -393,6 +394,38 @@ function datetimeBox(title,defDate,defTime,onOk){
   dialog(title,html,[{label:'取消',cls:'ghost'},{label:'完成',fn:()=>{onOk($('_dlg_date').value,$('_dlg_time').value)}}]);
 }
 function confirmBox(title,msg,onOk){dialog(title,msg,[{label:'取消',cls:'ghost'},{label:'确定',cls:'danger',fn:onOk}])}
+
+/* ============ 隐私政策与用户协议 ============ */
+const PRIVACY_KEY='jizhang_privacy_agreed_v1';
+let privacyPending=false,privacyReview=false;
+function privacyText(){
+  return '<div style="font-weight:800;color:var(--violet-deep);margin:2px 0 4px">一、隐私政策</div>'+
+   '<p style="margin:0 0 8px">1. 数据收集：本应用无需注册登录，不接入网络，不收集姓名、手机号、位置等个人身份信息。账目、备忘、预算、设置仅保存在本机 WebView 本地存储中，不会上传。</p>'+
+   '<p style="margin:0 0 8px">2. 权限使用：通知权限仅在您主动设置提醒时请求，用于本机提醒；麦克风权限仅在您主动使用语音输入时调用系统识别；文件读写仅在您主动导出、备份或恢复数据时使用。</p>'+
+   '<p style="margin:0 0 8px">3. 数据存储与安全：数据不出设备。应用提供 CSV 导出与 JSON 备份功能，您可自行备份、恢复或清空全部数据。卸载应用或清除应用数据会删除本机记录，请提前备份。</p>'+
+   '<p style="margin:0 0 8px">4. 第三方共享：本应用未集成广告、统计或分析类第三方 SDK，不向任何第三方共享您的本地数据。</p>'+
+   '<p style="margin:0 0 8px">5. 儿童隐私：本应用不面向 14 岁以下儿童，不会有意收集儿童个人信息。</p>'+
+   '<p style="margin:0 0 10px">6. 政策更新：政策有变更时将在应用内更新本页并提示您重新阅读。当前版本：v2.8.2。</p>'+
+   '<div style="font-weight:800;color:var(--violet-deep);margin:2px 0 4px">二、用户协议</div>'+
+   '<p style="margin:0 0 8px">1. 服务说明：本应用为本地记账与备忘工具，所有统计和预算提示仅供参考，不构成财务或投资建议。</p>'+
+   '<p style="margin:0 0 8px">2. 使用规范：请将本应用用于合法合规的个人记录用途，不得用于任何违法活动。</p>'+
+   '<p style="margin:0 0 8px">3. 数据责任：本机数据由您自行管理并负责备份。因设备丢失、卸载或清除数据导致的记录丢失，开发者不承担责任。</p>'+
+   '<p style="margin:0 0 8px">4. 知识产权：本应用的界面设计、代码与图标归开发者所有，未经许可不得复制或用于商业分发。</p>'+
+   '<p style="margin:0 0 8px">5. 免责声明：本应用按现状提供，开发者不对因使用本应用产生的间接损失承担责任；法律法规另有规定的除外。</p>'+
+   '<p style="margin:0 0 8px">6. 协议变更：协议更新后继续使用本应用即视为您接受更新后的协议；您可在「我的 - 隐私政策与用户协议」随时查阅。</p>';
+}
+function privacyDialog(review){
+  const m=$('mask');privacyPending=true;privacyReview=!!review;
+  const check=review?'':'<label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:2px 0 14px;cursor:pointer"><input type="checkbox" id="_privacy_cb" style="width:16px;height:16px;flex:none;margin-top:2px"><span>我已阅读并同意上述《隐私政策》与《用户协议》</span></label>';
+  const acts=review?'<div class="btn ghost" id="_privacy_close">关闭</div>':'<div class="btn ghost" id="_privacy_decline">不同意并退出</div><div class="btn" id="_privacy_ok" style="opacity:.45;pointer-events:none">同意并继续</div>';
+  m.innerHTML='<div class="dialog"><h3>隐私政策与用户协议</h3><div class="dbody" style="max-height:52vh;overflow-y:auto;line-height:1.75">'+privacyText()+'</div>'+check+'<div class="dacts">'+acts+'</div></div>';
+  m.classList.add('show');
+  if(review){$('_privacy_close').onclick=()=>{privacyPending=false;privacyReview=false;closeMask()};return}
+  const cb=$('_privacy_cb'),ok=$('_privacy_ok');
+  cb.onchange=()=>{ok.style.opacity=cb.checked?'1':'.45';ok.style.pointerEvents=cb.checked?'auto':'none'};
+  $('_privacy_decline').onclick=()=>{try{if(window.AndroidBridge&&AndroidBridge.quitApp)AndroidBridge.quitApp()}catch(e){};toast('需同意隐私政策与用户协议后才能使用')};
+  ok.onclick=()=>{if(!cb.checked)return;localStorage.setItem(PRIVACY_KEY,'2.8.2');privacyPending=false;privacyReview=false;closeMask();checkReminder();checkMemoDue()};
+}
 function nav(current){
   const html='<div class="pnav">'+
    '<div data-act="nav" data-p="home"><span class="ico">🏠</span>首页</div>'+
@@ -402,7 +435,7 @@ function nav(current){
    '<div data-act="nav" data-p="settings"><span class="ico">⚙️</span>我的</div></div>';
   ['home','stats','memo','settings'].forEach(p=>{const el=$(p+'-nav');if(el)el.innerHTML=html});
 }
-document.getElementById('mask').addEventListener('click',e=>{if(e.target.id==='mask')closeMask()});
+document.getElementById('mask').addEventListener('click',e=>{if(e.target.id==='mask'){if(privacyPending&&!privacyReview)return;if(privacyReview){privacyPending=false;privacyReview=false}closeMask()}});
 
 /* ============ 渲染 ============ */
 function render(page){
@@ -677,9 +710,10 @@ document.addEventListener('click',e=>{
     case 'del-memo':confirmBox('删除备忘','确定删除这条备忘吗？',()=>{delMemo(ui.memoId);ui.memoId=-1;back();toast('已删除')});break;
     case 'set-budget':promptBox('本月总预算',budget(ui.month,-1)>0?moneyPlain(budget(ui.month,-1)):'',v=>{const c=parseCents(v);if(c<0)return toast('金额无效');setBudget(ui.month,-1,c);renderSettings()},'number');break;
     case 'set-cat-budget':{const cs=state.categories.filter(c=>c.type===0);sheet('选择支出分类',cs.map(c=>c.icon+' '+c.name),i=>{const cid=cs[i].id;promptBox(cs[i].name+' 月预算',budget(ui.month,cid)>0?moneyPlain(budget(ui.month,cid)):'',v=>{const c=parseCents(v);if(c<0)return toast('金额无效');setBudget(ui.month,cid,c);renderSettings()},'number')});break}
-    case 'set-reminder':{state.settings=state.settings||{};const cur=state.settings.reminderTime||'';sheet('每日记账提醒\n当前：'+(cur?'每天 '+cur:'未开启'),['开启 / 修改时间（默认 21:00）','关闭提醒'],i=>{if(i===0){promptBox('提醒时间',cur||'21:00',v=>{if(!/^\d{2}:\d{2}$/.test(v))return toast('格式应为 HH:MM');state.settings.reminderTime=v;persist();toast('已设置每天 '+v)},'time');}else{state.settings.reminderTime='';persist();toast('已关闭提醒')}});break}
+    case 'set-reminder':{state.settings=state.settings||{};const cur=state.settings.reminderTime||'';sheet('每日记账提醒\n当前：'+(cur?'每天 '+cur:'未开启'),['开启 / 修改时间（默认 21:00）','关闭提醒'],i=>{if(i===0){ensureNotifyPermission();promptBox('提醒时间',cur||'21:00',v=>{if(!/^\d{2}:\d{2}$/.test(v))return toast('格式应为 HH:MM');state.settings.reminderTime=v;persist();toast('已设置每天 '+v)},'time');}else{state.settings.reminderTime='';persist();toast('已关闭提醒')}});break}
     case 'set-voice-engine':sheet('语音输入方式\n当前：'+voiceEngineName(),['输入法语音（推荐）','系统语音识别'],i=>{state.settings=state.settings||{};state.settings.voiceEngine=i===0?'ime':'system';persist();renderSettings();toast('已切换为'+voiceEngineName())});break;
     case 'set-voice-lang':sheet('语音识别语言\n当前：'+voiceLangName(),VOICE_LANGS.map(l=>l.name),i=>{state.settings=state.settings||{};state.settings.voiceLang=VOICE_LANGS[i].code;persist();renderSettings();toast('已切换为'+VOICE_LANGS[i].name)});break;
+    case 'privacy':privacyDialog(true);break;
     case 'voice':startVoice(el.dataset.target);break;
     case 'export-csv':exportCsv();break;
     case 'backup':download('记账备忘录备份_'+fmtDate(Date.now()).replace(/-/g,'')+'.json',JSON.stringify(state,null,2),'application/json');toast('备份已下载');break;
@@ -690,6 +724,7 @@ document.addEventListener('click',e=>{
   }
 });
 $('add-note').addEventListener('input',onNoteInput);
+$('add-amount').addEventListener('focus',e=>{if(ui.addId>0)e.target.select()});
 $('search-key').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMask()});
 function setBudget(m,cid,c){state.budgets=state.budgets.filter(b=>!(b.month===m&&b.categoryId===cid));if(c>0)state.budgets.push({month:m,categoryId:cid,amountCents:c});persist()}
@@ -740,7 +775,7 @@ function loadDemo(){
   state.memos.push(m);if(!state.budgets.find(b=>b.month===ui.month&&b.categoryId<0))state.budgets.push({month:ui.month,categoryId:-1,amountCents:300000});
   persist();
 }
-function ensureNotifyPermission(){try{if('Notification' in window&&Notification.permission==='default'&&Notification.requestPermission)Notification.requestPermission()}catch(e){}}
+function ensureNotifyPermission(){try{if(window.AndroidBridge&&AndroidBridge.requestNotify)AndroidBridge.requestNotify();else if('Notification' in window&&Notification.permission==='default'&&Notification.requestPermission)Notification.requestPermission()}catch(e){}}
 function notifyMemo(m){try{if(!('Notification' in window)||Notification.permission!=='granted')return;new Notification('备忘提醒',{body:m.title+(m.content?'\n'+m.content:'')})}catch(e){}}
 function checkMemoDue(){
   const now=Date.now();(state.memos||[]).forEach(m=>{
@@ -761,8 +796,9 @@ function checkReminder(){
   }
 }
 window.addEventListener('resize',()=>{const p=document.querySelector('.page.active').id.replace('page-','');if(p==='stats')renderStats()});
-checkReminder();checkMemoDue();setInterval(checkMemoDue,60000);
 show('home',false);
+if(!localStorage.getItem(PRIVACY_KEY))privacyDialog(false);else{checkReminder();checkMemoDue()}
+setInterval(()=>{if(!privacyPending)checkMemoDue()},60000);
 </script>
 </body>
 </html>

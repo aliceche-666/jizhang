@@ -2,6 +2,12 @@ plugins {
     id 'com.android.application'
 }
 
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = file('/Users/alice/.papernotes-signing/keystore.properties')
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
 android {
     namespace 'com.papernotes.jizhang'
     compileSdk 34
@@ -10,14 +16,23 @@ android {
         applicationId 'com.papernotes.jizhang'
         minSdk 21
         targetSdk 34
-        versionCode 10
-        versionName '2.8.0'
+        versionCode 12
+        versionName '2.8.2'
+    }
+
+    signingConfigs {
+        release {
+            storeFile file(keystoreProperties['storeFile'])
+            storePassword keystoreProperties['storePassword']
+            keyAlias keystoreProperties['keyAlias']
+            keyPassword keystoreProperties['keyPassword']
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
@@ -27,4 +42,3 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
-

@@ -8,6 +8,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
@@ -67,9 +68,6 @@ public class MainActivity extends Activity {
         s.setUseWideViewPort(false);
         s.setTextZoom(100);
         s.setMediaPlaybackRequiresUserGesture(false);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-        }
 
         web.addJavascriptInterface(new Bridge(), "AndroidBridge");
         web.setWebViewClient(new WebViewClient() {
@@ -100,7 +98,6 @@ public class MainActivity extends Activity {
             }
         });
 
-        requestNotificationPermissionIfNeeded();
         web.loadUrl("file:///android_asset/index.html");
     }
 
@@ -143,12 +140,17 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> web.evaluateJavascript(js, null));
     }
 
-    private void requestNotificationPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
+    /** 仅由用户主动设置提醒时调用；用户拒绝后不再重复弹窗。 */
+    private void requestNotifyPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED) return;
+        SharedPreferences sp = getSharedPreferences("papernotes_prefs", MODE_PRIVATE);
+        if (sp.getBoolean("notify_permission_denied", false)) {
+            toast("通知权限已关闭，请在系统设置中开启");
+            return;
         }
+        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
     }
 
     private void ensureChannel() {
@@ -383,6 +385,11 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] grants) {
         super.onRequestPermissionsResult(req, perms, grants);
+        if (req == REQ_NOTIFY && grants.length > 0) {
+            getSharedPreferences("papernotes_prefs", MODE_PRIVATE)
+                    .edit().putBoolean("notify_permission_denied",
+                            grants[0] != PackageManager.PERMISSION_GRANTED).apply();
+        }
         if (req == REQ_AUDIO && grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED
                 && pendingLang != null) {
             String lang = pendingLang;
@@ -421,6 +428,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void stopVoice(int id) {
             runOnUiThread(() -> MainActivity.this.stopVoice());
         }
+        @JavascriptInterface public void requestNotify() {
+            runOnUiThread(() -> MainActivity.this.requestNotifyPermission());
+        }
         @JavascriptInterface public void saveFile(String name, String content) {
             runOnUiThread(() -> saveFileInternal(name, content));
         }
@@ -433,6 +443,9 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String getLang() {
             return Locale.getDefault().getLanguage();
+        }
+        @JavascriptInterface public void quitApp() {
+            runOnUiThread(() -> MainActivity.this.finish());
         }
     }
 }

@@ -9,6 +9,7 @@
 - 统计：月度收支、分类饼图、近 6 个月趋势、预算执行情况
 - 语音输入：默认调用系统输入法语音面板，支持普通话/粤语/台湾国语；可切换系统语音识别
 - 数据：localStorage 本地存储，支持 CSV 导出与 JSON 备份恢复
+- 合规：首次启动弹出隐私政策与用户协议，勾选同意后方可使用；「我的」页可随时重新查看
 
 ## 目录结构
 
@@ -22,13 +23,14 @@ cd android
 ./gradlew assembleRelease
 ```
 
-需要 JDK 17 与 Android SDK 34。
+需要 JDK 17 与 Android SDK 34。Release 签名使用本机 `/Users/alice/.papernotes-signing/keystore.properties` 中的正式密钥配置；换机构建时需要自行提供对应配置。
 
 ## 应用信息
 
 - 包名：`com.papernotes.jizhang`
-- 当前版本：v2.8（versionCode 10）
+- 当前版本：v2.8.2（versionCode 12）
+- 正式签名 APK：`纸间记账_v2.8.2_正式签名.apk`
 
 ## 隐私
 
-所有数据仅保存在设备本地，不上传任何服务器。
+所有数据仅保存在设备本地，不上传任何服务器。应用无 INTERNET 权限，且关闭了系统自动备份；应用内仍提供 CSV 导出与 JSON 备份恢复。
