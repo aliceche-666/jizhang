@@ -400,15 +400,16 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        // HTML 内部有自己的页面栈，返回键交还给网页处理
-        web.evaluateJavascript("(function(){if(typeof back==='function'){" +
-                "back();return 'done'}return 'none'})()", value -> {
-            if (!"\"done\"".equals(value)) {
-                runOnUiThread(() -> {
-                    if (web.canGoBack()) web.goBack();
-                    else finish();
-                });
-            }
+        // HTML 内部有自己的页面栈，返回键先交给网页处理；
+        // 网页返回 true 表示已消费（关闭弹窗/回退页面），返回 false 才退出应用。
+        web.evaluateJavascript("(function(){try{return back()===true?'1':'0'}catch(e){return '0'}})()",
+                value -> {
+            boolean handled = "\"1\"".equals(value);
+            if (handled) return;
+            runOnUiThread(() -> {
+                if (web.canGoBack()) web.goBack();
+                else finish();
+            });
         });
     }
 

@@ -284,7 +284,7 @@ input:focus-visible,textarea:focus-visible{outline:2px solid var(--violet);outli
         <div class="setting-row" data-act="clear" style="color:var(--expense)">🧹 清空所有数据</div>
       </div>
       <div class="card">
-        <b class="medium">纸间记账 v2.8.2</b>
+        <b class="medium">纸间记账 v2.8.3</b>
         <div class="small muted mt6" style="line-height:1.6">纯本地运行，数据仅保存在当前浏览器。记账与备忘双向关联，支持预算预警、图表分析、CSV 导出与本地备份。</div>
         <div class="btn ghost mt10" data-act="demo" style="width:100%">填充示例数据（便于验证图表）</div>
       </div>
@@ -366,7 +366,20 @@ function show(page,push=true){
   document.querySelector('.page.active .pbody').scrollTop=0;
   render(page);
 }
-function back(){if(privacyPending){if(privacyReview){privacyPending=false;privacyReview=false;closeMask()}else{try{if(window.AndroidBridge&&AndroidBridge.quitApp)AndroidBridge.quitApp()}catch(e){}}return}const p=stack.pop();show(p||'home',false)}
+function back(){
+  if(privacyPending){
+    if(privacyReview){privacyPending=false;privacyReview=false;closeMask()}
+    else{try{if(window.AndroidBridge&&AndroidBridge.quitApp)AndroidBridge.quitApp()}catch(e){}}
+    return true
+  }
+  const m=$('mask')
+  if(m&&m.classList.contains('show')){closeMask();return true}
+  if(stack.length){const p=stack.pop();show(p,false);return true}
+  const act=document.querySelector('.page.active')
+  const cur=act?act.id.replace('page-',''):'home'
+  if(cur!=='home'){stack=[];show('home',false);return true}
+  return false
+}
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),1800)}
 function closeMask(){$('mask').classList.remove('show');$('mask').innerHTML=''}
 function dlgText(s){return esc(s).replace(/\n/g,'<br>')}
@@ -405,7 +418,7 @@ function privacyText(){
    '<p style="margin:0 0 8px">3. 数据存储与安全：数据不出设备。应用提供 CSV 导出与 JSON 备份功能，您可自行备份、恢复或清空全部数据。卸载应用或清除应用数据会删除本机记录，请提前备份。</p>'+
    '<p style="margin:0 0 8px">4. 第三方共享：本应用未集成广告、统计或分析类第三方 SDK，不向任何第三方共享您的本地数据。</p>'+
    '<p style="margin:0 0 8px">5. 儿童隐私：本应用不面向 14 岁以下儿童，不会有意收集儿童个人信息。</p>'+
-   '<p style="margin:0 0 10px">6. 政策更新：政策有变更时将在应用内更新本页并提示您重新阅读。当前版本：v2.8.2。</p>'+
+   '<p style="margin:0 0 10px">6. 政策更新：政策有变更时将在应用内更新本页并提示您重新阅读。当前版本：v2.8.3。</p>'+
    '<div style="font-weight:800;color:var(--violet-deep);margin:2px 0 4px">二、用户协议</div>'+
    '<p style="margin:0 0 8px">1. 服务说明：本应用为本地记账与备忘工具，所有统计和预算提示仅供参考，不构成财务或投资建议。</p>'+
    '<p style="margin:0 0 8px">2. 使用规范：请将本应用用于合法合规的个人记录用途，不得用于任何违法活动。</p>'+
@@ -682,7 +695,7 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;
   const a=el.dataset.act,id=+el.dataset.id;
   switch(a){
-    case 'nav':{const p=el.dataset.p;if(p==='add'){ui.addId=-1;ui.addType=0;ui.addDate=fmtDate(Date.now());ui.addMemoId=-1;show('add')}else show(p);break}
+    case 'nav':{const p=el.dataset.p;if(p==='add'){ui.addId=-1;ui.addType=0;ui.addDate=fmtDate(Date.now());ui.addMemoId=-1;show('add')}else{stack=[];show(p,false)}break}
     case 'back':back();break;
     case 'prev-month':case 'next-month':{const p=ui.month.split('-'),d=new Date(+p[0],+p[1]-1+(a==='prev-month'?-1:1),1);ui.month=d.getFullYear()+'-'+pad(d.getMonth()+1);render(document.querySelector('.page.active').id.replace('page-',''));break}
     case 'search-open':ui.memoKeyword='';$('search-key').value='';show('search');break;
