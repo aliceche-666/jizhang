@@ -10,14 +10,14 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace 'com.papernotes.jizhang'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId 'com.papernotes.jizhang'
         minSdk 21
-        targetSdk 34
-        versionCode 13
-        versionName '2.8.3'
+        targetSdk 35
+        versionCode 19
+        versionName '2.10.0'
     }
 
     signingConfigs {
