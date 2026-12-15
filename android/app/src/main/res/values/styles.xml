@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- API 21-22: 不支持浅色状态栏图标，使用深色底 + 白色图标 -->
     <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:colorPrimary">#7C5CFF</item>
-        <item name="android:colorPrimaryDark">#5E3FD6</item>
-        <item name="android:colorAccent">#7C5CFF</item>
-        <item name="android:windowBackground">#F4F2FB</item>
-        <item name="android:navigationBarColor">#FFFFFF</item>
-        <item name="android:statusBarColor">#5E3FD6</item>
+        <item name="android:colorPrimaryDark">#1F1E27</item>
+        <item name="android:colorAccent">#6848E8</item>
+        <item name="android:windowBackground">#F5F6F9</item>
+        <item name="android:navigationBarColor">#1F1E27</item>
+        <item name="android:statusBarColor">#1F1E27</item>
     </style>
 </resources>
