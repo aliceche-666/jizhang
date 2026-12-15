@@ -11,6 +11,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -21,13 +22,18 @@ import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.util.Base64;
+import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import java.io.BufferedReader;
@@ -54,9 +60,43 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        setupSystemBars();
+        final boolean nightBg = (getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        final int barBg = nightBg ? 0xFF14131A : 0xFFF5F6F9; // 与页面 --bg 一致
+        final FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(barBg); // 状态栏/导航栏后方区域由它着色
         web = new WebView(this);
-        setContentView(web, new ViewGroup.LayoutParams(
+        web.setBackgroundColor(barBg);
+        root.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // 系统栏由 root 背景着色，WebView 通过外边距避让（等价旧版非边到边的系统自动避让）
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                int l = 0, t = 0, r = 0, b = 0;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    Insets i = insets.getInsets(WindowInsets.Type.systemBars()
+                            | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                    l = i.left; t = i.top; r = i.right; b = i.bottom;
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    // API 23-29 仅状态栏透明
+                    l = insets.getSystemWindowInsetLeft();
+                    t = insets.getSystemWindowInsetTop();
+                    r = insets.getSystemWindowInsetRight();
+                }
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) web.getLayoutParams();
+                if (lp.leftMargin != l || lp.topMargin != t
+                        || lp.rightMargin != r || lp.bottomMargin != b) {
+                    lp.setMargins(l, t, r, b);
+                    web.setLayoutParams(lp);
+                }
+                return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                        ? WindowInsets.CONSUMED : insets.consumeSystemWindowInsets();
+            }
+        });
+        setContentView(root);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -99,6 +139,47 @@ public class MainActivity extends Activity {
         });
 
         web.loadUrl("file:///android_asset/index.html");
+    }
+
+    /** 系统栏外观随浅色/深色主题：
+     *  API 35+：主题声明 windowOptOutEdgeToEdgeEnforcement=false，系统强制边到边，WebView 按 insets 内边距避让；
+     *  API 30-34：setDecorFitsSystemWindows(false) + 透明状态栏，窗口背景铺到状态栏后方；
+     *  API 23-29：仅状态栏透明并铺到状态栏后方，导航栏沿用主题色；API 21-22 使用主题深色状态栏。 */
+    private void setupSystemBars() {
+        Window w = getWindow();
+        View decor = w.getDecorView(); // 先确保 DecorView 已安装，否则 getInsetsController 会空指针
+        boolean night = (getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        if (Build.VERSION.SDK_INT >= 35) {
+            w.setStatusBarColor(Color.TRANSPARENT);
+            w.setNavigationBarColor(Color.TRANSPARENT);
+            w.setStatusBarContrastEnforced(false);
+            w.setNavigationBarContrastEnforced(false);
+            WindowInsetsController c = w.getInsetsController();
+            if (c != null) {
+                int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                c.setSystemBarsAppearance(night ? 0 : mask, mask);
+            }
+            return;
+        }
+        int vis = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            w.setDecorFitsSystemWindows(false);
+            w.setStatusBarColor(Color.TRANSPARENT);
+            w.setStatusBarContrastEnforced(false);
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            w.setStatusBarColor(Color.TRANSPARENT);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !night) {
+            // 浅色主题：状态栏透明 + 深色图标；导航栏白底 + 深色图标（API 27+）
+            vis |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vis |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            }
+        }
+        decor.setSystemUiVisibility(vis);
     }
 
     /** 注入 JS 补丁：让 HTML 里的 Web Speech API 在 WebView 中走原生识别；
@@ -156,7 +237,7 @@ public class MainActivity extends Activity {
     private void ensureChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "记账提醒",
+        NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "备忘与记账提醒",
                 NotificationManager.IMPORTANCE_HIGH);
         ch.enableVibration(true);
         nm.createNotificationChannel(ch);
@@ -432,6 +513,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void requestNotify() {
             runOnUiThread(() -> MainActivity.this.requestNotifyPermission());
         }
+        @JavascriptInterface public boolean hasNotifyPermission() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true;
+            return checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                    == PackageManager.PERMISSION_GRANTED;
+        }
         @JavascriptInterface public void saveFile(String name, String content) {
             runOnUiThread(() -> saveFileInternal(name, content));
         }
@@ -441,6 +527,22 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void notify(String title, String body) {
             runOnUiThread(() -> showNotification(title, body));
+        }
+        @JavascriptInterface public void scheduleReminder(String id, long ts, String title, String body) {
+            runOnUiThread(() -> ReminderScheduler.schedule(MainActivity.this, id, ts,
+                    title == null ? "备忘提醒" : title, body == null ? "" : body));
+        }
+        @JavascriptInterface public void cancelReminder(String id) {
+            runOnUiThread(() -> ReminderScheduler.cancel(MainActivity.this, id));
+        }
+        @JavascriptInterface public void cancelAllReminders() {
+            runOnUiThread(() -> ReminderScheduler.cancelAll(MainActivity.this));
+        }
+        @JavascriptInterface public boolean needsExactAlarm() {
+            return ReminderScheduler.needsExactPermission(MainActivity.this);
+        }
+        @JavascriptInterface public void requestExactAlarm() {
+            runOnUiThread(() -> ReminderScheduler.openExactSettings(MainActivity.this));
         }
         @JavascriptInterface public String getLang() {
             return Locale.getDefault().getLanguage();
