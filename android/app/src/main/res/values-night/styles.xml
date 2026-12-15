@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 深色模式：状态栏/导航栏深色底 + 浅色图标（所有 API 版本均适用） -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">#9B84FF</item>
+        <item name="android:colorPrimaryDark">#14131A</item>
+        <item name="android:colorAccent">#9B84FF</item>
+        <item name="android:windowBackground">#14131A</item>
+        <item name="android:navigationBarColor">#14131A</item>
+        <item name="android:statusBarColor">#14131A</item>
+    </style>
+</resources>
